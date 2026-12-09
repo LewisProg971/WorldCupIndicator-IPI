@@ -1,92 +1,68 @@
-# 🏆 World Cup Indicator (API REST)
+# World Cup Indicator · Backend Spring Boot
 
-**World Cup Indicator** est une API RESTful robuste développée sous Spring Boot. Elle permet de gérer un système complet de pronostics sportifs pour la Coupe du Monde, incluant la gestion des utilisateurs, des matchs, des ligues privées et un calcul automatisé des classements basé sur un moteur de points métier.
+API REST pour gérer les joueurs, les rencontres, les pronostics et les ligues privées. La validation d’un score final déclenche le calcul des points et alimente les classements.
 
-## 🚀 Fonctionnalités Principales
+## Stack technique
 
-* **Gestion des Utilisateurs :** Inscription des supporters.
-* **Calendrier des Matchs :** Consultation des rencontres à venir et terminées.
-* **Système de Pronostics :** Prise de paris (verrouillée automatiquement dès le coup d'envoi du match pour éviter la triche).
-* **Ligues Privées :** Création de vestiaires privés avec génération de code VIP pour inviter des amis.
-* **Moteur de Points Automatisé :** Déclenchement automatique du calcul des points lors de la saisie du score final par un administrateur.
-* **Classements :** Génération de classements globaux et filtrés par ligue.
+| Composant | Configuration |
+| --- | --- |
+| Java | Cible Java 17 dans le POM |
+| Serveur | Spring Boot 3.3.0, Spring Web et Tomcat |
+| Persistance | Spring Data JPA, Hibernate, H2 en profil local et MariaDB par défaut |
+| Compilation | Maven Wrapper, empaquetage WAR |
 
-## 🛠️ Stack Technique
+## Démarrage local
 
-* **Langage :** Java 21
-* **Framework :** Spring Boot 3.2.x (Spring Web, Spring Data JPA)
-* **Base de données (Local) :** H2 Database (In-Memory)
-* **Base de données (Production) :** PostgreSQL / SQL Server (AWS RDS) - *En cours de déploiement*
-* **Build Tool :** Maven
-* **Outils complémentaires :** Lombok, Postman (pour les tests API)
+Installer un JDK 17 ou 21. Depuis le dossier `backend/`, lancer Spring Boot avec H2.
 
-## 📐 Règles Métier : Le Moteur de Points
-
-Le barème de points est calculé automatiquement lors de la clôture d'un match :
-* **Score Exact (150 pts) :** L'utilisateur a trouvé le score parfait (100 pts de bonne issue + 50 pts de bonus).
-* **Bonne Issue (100 pts) :** L'utilisateur a trouvé le bon vainqueur ou le match nul, mais pas le score exact.
-* **Échec (0 pt) :** Mauvaise prédiction.
-
-## ⚙️ Installation et Lancement (Environnement Local)
-
-### Prérequis
-* JDK 21 installé.
-* Maven installé.
-* Un IDE (IntelliJ IDEA, VS Code, Eclipse).
-
-### Étapes de lancement
-
-1. Clonez le dépôt Git :
-   ```bash
-   git clone [https://github.com/votre-pseudo/worldCupIndicator.git](https://github.com/votre-pseudo/worldCupIndicator.git)
-
-### Accédez au répertoire du projet :
-
-``` Bash
-cd WorldCupIndicator 
+```powershell
+.\mvnw.cmd -Plocal "-Dspring-boot.run.profiles=local" spring-boot:run
 ```
 
-### Compilez et lancez l'application avec Maven :
+Sous Linux ou macOS :
 
-Bash
-mvn spring-boot:run
-L'API sera accessible sur http://localhost:8080.
+```sh
+./mvnw -Plocal -Dspring-boot.run.profiles=local spring-boot:run
+```
 
-(Note : En mode local, la base de données H2 est recréée à chaque lancement).
+Le profil Maven `local` ajoute le pilote H2. Le profil Spring `local` sélectionne la base en mémoire. La base démarre vide et les données disparaissent à l’arrêt. Tester le démarrage avec [GET /api/matchs](http://localhost:8080/api/matchs).
 
-📖 Documentation de l'API (Endpoints)
-⚠️ Authentification Simplifiée (Local) : Pour simuler la connexion d'un utilisateur sans JWT, la plupart des routes nécessitent de passer l'ID de l'utilisateur dans les Headers de la requête HTTP via la clé X-User-Id.
+### MariaDB
 
-👤 Utilisateurs
-POST /api/utilisateurs/inscription : Créer un nouveau joueur.
+Sans les profils `local`, la configuration utilise MariaDB. Préparer la base `worldcupdb` et un compte autorisé à y accéder. Renseigner les variables `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` et `SPRING_DATASOURCE_PASSWORD` dans l’environnement, puis lancer `.\mvnw.cmd spring-boot:run` sous Windows ou `./mvnw spring-boot:run` sous Linux et macOS.
 
-⚽ Matchs
-GET /api/matchs : Lister tous les matchs (Filtre optionnel ?statut=A_VENIR ou TERMINE).
+Lancer `.\mvnw.cmd package` pour générer le WAR dans `target/`. Cette commande utilise MariaDB pour le test de démarrage. Pour exécuter ce test avec H2, utiliser `.\mvnw.cmd -Plocal "-Dspring.profiles.active=local" test`.
 
-PUT /api/matchs/{id}/score : (Admin) Saisir le score final et déclencher le calcul des points.
+## API REST
 
-POST /api/matchs/creer-test : (Dev) Créer un match manuellement pour les tests.
+Les corps de requête sont au format JSON. Sur les routes marquées **Oui**, transmettre l’identifiant du joueur dans l’en-tête `X-User-Id`. L’inscription renvoie cet identifiant et le pseudo. Les réponses JSON masquent le mot de passe.
 
-🔮 Pronostics
-POST /api/pronostics : Enregistrer un pari (nécessite le header X-User-Id).
+| Méthode et route | Corps ou paramètres | `X-User-Id` |
+| --- | --- | --- |
+| `POST /api/utilisateurs/inscription` | `pseudo`, `password` | — |
+| `GET /api/matchs` | Filtre facultatif `statut=A_VENIR` ou `statut=TERMINE` | — |
+| `POST /api/matchs/creer-test` | `equipeA`, `equipeB`, `dateCoupDenvoi` | — |
+| `PUT /api/matchs/{id}/score` | `scoreFinalA`, `scoreFinalB` | — |
+| `POST /api/pronostics` | `matchId`, `scorePreditA`, `scorePreditB` | Oui |
+| `GET /api/pronostics/mes-pronostics` | — | Oui |
+| `POST /api/ligues` | `nom` | Oui |
+| `POST /api/ligues/rejoindre` | Paramètre de requête `codeSecret` | Oui |
+| `GET /api/ligues/mes-ligues` | — | Oui |
+| `GET /api/classements/general` | Tous les joueurs, par points décroissants | — |
+| `GET /api/classements/ligue/{id}` | Membres de la ligue, par points décroissants | — |
 
-GET /api/pronostics/mes-pronostics : Historique des paris du joueur (nécessite le header X-User-Id).
+La date `dateCoupDenvoi` suit le format ISO local sans fuseau, par exemple `2027-06-15T20:00:00`. Le serveur refuse les pronostics après le coup d’envoi selon son horloge. La saisie du score passe le match au statut `TERMINE`.
 
-🛡️ Ligues Privées
-POST /api/ligues : Créer une nouvelle ligue (Génère un code VIP, nécessite X-User-Id).
+| Résultat du pronostic | Points |
+| --- | ---: |
+| Score exact | 150 |
+| Bonne issue, victoire de la bonne équipe ou match nul | 100 |
+| Mauvaise issue | 0 |
 
-POST /api/ligues/rejoindre?codeSecret=XXXXXX : Rejoindre une ligue existante (nécessite X-User-Id).
+## Limites de la version de démonstration
 
-GET /api/ligues/mes-ligues : Lister les ligues du joueur (nécessite X-User-Id).
+- `X-User-Id` sert à identifier un joueur. Une mise en ligne publique exige une authentification, un contrôle des accès aux ligues et des autorisations pour les routes de gestion des matchs.
+- Le stockage actuel des mots de passe est en clair. Utiliser uniquement des mots de passe de démonstration et ajouter un hachage avant un déploiement public.
+- La saisie répétée d’un score final peut ajouter plusieurs fois les points. Une version publique doit rendre cette opération idempotente.
 
-🏆 Classements
-GET /api/classements/general : Afficher le classement mondial complet.
-
-GET /api/classements/ligue/{id} : Afficher le classement spécifique à une ligue.
-
-☁️ Déploiement (Phase 2 - À venir)
-L'application est configurée pour être déployée sur l'infrastructure Amazon Web Services (AWS) :
-
-Hébergement de l'application sur une instance EC2.
-
-Persistance des données sur une base relationnelle RDS.
+Consulter aussi les [exemples Postman](REQUETES_POSTMAN.md).

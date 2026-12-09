@@ -16,6 +16,7 @@ public class Utilisateur {
   @Column(unique = true, nullable = false)
   private String pseudo;
 
+  @JsonIgnore
   private String password;
 
   private int points = 0;
